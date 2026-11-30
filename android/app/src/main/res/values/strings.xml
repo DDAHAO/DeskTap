@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DeskTap</string>
+    <string name="widget_label">DeskTap 快捷控制</string>
+    <string name="widget_desc">快捷控制与音量控制，可选目标电脑</string>
+    <string name="widget_config_title">选择小组件控制的电脑</string>
+    <string name="tile_show_desktop">显示桌面（指定电脑）</string>
+    <string name="tile_restore_windows">恢复窗口（指定电脑）</string>
+    <string name="tile_min_brightness">最低亮度（指定电脑）</string>
+    <string name="tile_privacy">隐私模式（指定电脑）</string>
+    <string name="tile_restore_scene">恢复现场（指定电脑）</string>
+    <string name="tile_mute_audio">系统静音（指定电脑）</string>
+</resources>

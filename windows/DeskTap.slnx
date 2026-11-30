@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DeskTap.App/DeskTap.App.csproj" />
+    <Project Path="src/DeskTap.Core/DeskTap.Core.csproj" />
+    <Project Path="src/DeskTap.HwProbe/DeskTap.HwProbe.csproj" />
+    <Project Path="src/DeskTap.Server/DeskTap.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeskTap.Tests/DeskTap.Tests.csproj" />
+  </Folder>
+</Solution>

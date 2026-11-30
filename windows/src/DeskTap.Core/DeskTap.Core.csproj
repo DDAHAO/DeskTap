@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>DeskTap.Core</RootNamespace>
+    <Version>1.2.0</Version>
+    <Description>DeskTap 核心能力库：桌面操作 / 显示器亮度 / 隐私模式状态机</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeskTap.Tests" />
+  </ItemGroup>
+
+</Project>
+

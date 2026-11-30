@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>DeskTap.App</RootNamespace>
+    <AssemblyName>DeskTap</AssemblyName>
+    <Version>1.2.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\desktap.ico</ApplicationIcon>
+    <Description>DeskTap Windows 后台程序（系统托盘）</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\desktap.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeskTap.Core\DeskTap.Core.csproj" />
+    <ProjectReference Include="..\DeskTap.Server\DeskTap.Server.csproj" />
+  </ItemGroup>
+
+</Project>
+

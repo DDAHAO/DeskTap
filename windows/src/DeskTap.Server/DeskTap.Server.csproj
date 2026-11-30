@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>DeskTap.Server</RootNamespace>
+    <Version>1.2.0</Version>
+    <Description>DeskTap 局域网服务：HTTPS 控制接口 / mDNS 发现 / 安全配对 / HMAC 认证</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeskTap.Core\DeskTap.Core.csproj" />
+  </ItemGroup>
+
+</Project>
+
