@@ -78,7 +78,7 @@ flowchart LR
 
 ## 快速开始
 
-1. 到 [Releases](https://github.com/DDAHAO/DeskTap/releases/latest) 下载 `DeskTap-v1.2.0-win-x64.zip`（Windows）与 `DeskTap-v1.2.0.apk`（Android）。
+1. 到 [Releases](https://github.com/DDAHAO/DeskTap/releases/latest) 下载最新的 Windows 压缩包与 APK（当前为 `DeskTap-v1.2.0-rc.7-win-x64.zip` / `DeskTap-v1.2.0-rc.7.apk`）。下载后可对照同目录的 `SHA256SUMS.txt` 校验完整性。
 2. 解压并运行 `DeskTap.exe`，托盘出现图标后，右键选择「配对新设备」，窗口会显示二维码。
 3. 手机安装 APK，打开 APP → 设备页 → 扫码添加电脑 → 核对指纹与配对码 → 完成配对。
 4. 回到主页即可一键控制。
@@ -132,7 +132,7 @@ tests/       跨端 E2E 脚本与测试记录
 
 ## 已知限制
 
-- 这是**个人自用项目**，按需维护。v1.2.0 的功能在自建环境上跑通并通过单元测试与跨端 E2E，但外接屏 DDC/CI 跨机型差异、USB 声卡热插拔、UAC 提权、多台物理电脑等实机场景仍需要更多验证。
+- 这是**个人自用项目**，按需维护。当前 Release 提供的是 `v1.2.0-rc.7` 候选包（由提交 `70269e9`、干净工作树构建），不是经过完整实机验收的正式版。v1.2.0 的功能在自建环境上跑通并通过单元测试与跨端 E2E，但外接屏 DDC/CI 跨机型差异、USB 声卡热插拔、UAC 提权、多台物理电脑等实机场景仍需要更多验证。
 - 只有 Android 客户端，没有 iOS 版，也没有 Web 控制台。
 - 界面为中文，暂未国际化。
 - 隐私模式只能降低屏幕可见内容，**不能替代锁屏或访问控制**。
