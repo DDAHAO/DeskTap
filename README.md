@@ -1,8 +1,8 @@
 # DeskTap · 桌面轻控
 
-**局域网内用安卓手机一键控制 Windows 电脑**：显示桌面、恢复窗口、调节显示器亮度、控制系统音量、一键隐私模式。
+**DeskTap 用安卓手机在局域网内控制 Windows**：显示桌面、恢复窗口、调真实屏幕亮度（内置屏走 WMI，外接屏走 DDC/CI）、改系统音量，或者进入隐私模式。手机点一下，电脑本地执行一次并返回结果。全程无云服务、无账号、无遥测；它只认这几条白名单动作，不做屏幕串流，也不接管键盘鼠标。
 
-> **English** — DeskTap is a lightweight LAN-only bridge that lets an Android phone trigger a handful of Windows actions in one tap: show desktop, restore windows, adjust real monitor brightness (WMI / DDC-CI), control system volume, and enter a privacy mode that hides your screen content and dims every display. No cloud, no account, no telemetry, no screen streaming — just HTTPS + mDNS on your own network, with one-time QR pairing, HMAC-signed requests and certificate pinning. Source and release binaries are provided as-is for personal use; the UI is Chinese.
+> **English** — DeskTap lets an Android phone control Windows over your own LAN. One tap shows the desktop, brings hidden windows back, sets a monitor's real brightness (WMI for built-in panels, DDC/CI for external ones), changes system volume, or switches on a privacy mode. The action runs locally on the PC and returns its result. There is no cloud, no account and no telemetry, no screen streaming and no remote keyboard or mouse: just HTTPS and mDNS on your network, one-time QR pairing, HMAC-signed requests and certificate pinning. The UI is in Chinese.
 
 <p align="center">
   <img src="docs/images/android-home.png" width="300" alt="安卓端主页">
