@@ -36,11 +36,8 @@ windows/.local/
 secrets.json
 
 # ===== 构建产物输出 =====
-# releases/out 为构建/打包中转目录，整体忽略；下面单独放行唯一的例外。
+# releases/out 为构建/打包中转目录，整体忽略。
 releases/out/*
-# M-001 托盘证据的 UIA 探针源码：全项目唯一副本，且 PROGRESS.md 按路径引用，
-# 必须纳入版本控制（否则 git clean -xdf 会永久丢失该证据生成工具）。
-!releases/out/uia-probe/
 
 # ===== 工具产物 =====
 .mimosa/

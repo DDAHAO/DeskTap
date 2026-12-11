@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## 1.2.0-rc.8（2026-12-11，个人试用候选）
+
+> 版本：Android `versionCode=8 / versionName=1.2.0`（本轮未重新构建，仍用 rc.7 APK），Windows `1.2.0`。
+> 协议仍为 **v1**（本轮无协议变更）。
+> 测试：Windows **247/273**（26 项失败全部为本机无 GUI 会话导致记事本窗口未出现，与改动无关；
+> 总数 273 = 审查基线 275 减去本轮删除的 2 个恒真测试）。
+> 产物与溯源清单：`releases/v1.2.0-rc.8/`。**未创建正式 tag，不宣称公开发布 GO。**
+
+### 显示器 / DDC-CI
+
+- 修正 `dxva2.dll` 两个入口的导出名大小写（`...FromHMonitor` → `...FromHMONITOR`）。
+  此前两个 P/Invoke 必然抛 `EntryPointNotFoundException` 并被 `OpenDdcMonitors` 的 `catch` 静默吞掉，
+  外接屏 DDC/CI 通道**从未真正生效**；本次为首次生效。
+- 保留 `hPhysicalMonitor = 0` 的物理监视器条目（部分 NVIDIA DisplayPort 驱动栈下 0 仍是可用 DDC/CI 通道），
+  并跳过 `DestroyPhysicalMonitor(0)`（0 非 dxva2 分配资源，销毁会被拒绝且污染 last-error）。
+- 零句柄歧义保护：同一 HMONITOR 下出现多条零句柄时拒绝写入并如实报错。
+
+### 亮度滑块回显失同步修复（Windows UI）
+
+- R1 提交中状态 + 代次校验；R2 `LastApplied` 仅读回确认后更新；R3 `RefreshLive` 丢弃改合并补跑；
+  R4 消除枚举重建导致的缓存对象失效；R5 解除 UI 线程与写锁耦合；R6 单一提交入口。
+- 提交前审查补修：提交序号（`PendingSeq`）与状态代次（`StateEpoch`）解耦，
+  修复「在途期间来回改值 → `CanEcho` 永久 false、该行冻结」；退回已确认值时补跑一次刷新；
+  过期提交不再覆盖全局反馈文案。
+- 提交确认日志不再把「钳制后的目标值」写成「读回值」，如实标注为上报值 + ±2 容差。
+
+### 提交前审查（只读体检）后的其他修订
+
+- 新增 `.gitattributes`（`* text=auto` + 9 条 `binary`），跨机器不再出现整文件假 diff。
+- 删除 `.gitignore` 中已失效的 `!releases/out/uia-probe/` 例外（该工具在本地与 git 历史中均不存在）。
+- 删除 2 个恒真测试（`ShouldKeep` 恒为 `true`），保留 `ShouldDestroy` / `ReleaseAll` 的真实断言；
+  `ShouldKeep` 方法与调用点保留为决策留痕。
+- 修正 4 处顶格缩进（`NativeMethods.cs`、`MonitorService.cs`）。
+
+### 仍未验证 / 已知限制
+
+- 外接屏 DDC/CI 首次生效：`SetMonitorBrightness` / 读回校验 / ±2 容差 / 300ms 重读**均无真机证据**。
+- 亮度滑块修复、零句柄行为、`DestroyPhysicalMonitor(0)` 跳过的 last-error 影响**均需真机人工验证**。
+- 音量滑块同类缺陷（一次松手两次写入、乐观记账、无过期快照门控）**本轮未修复**：
+  去掉乐观记账后，写入失败时 `ApplyAudio` 的 `current != _audioLastApplied` 纠正反而会失效，
+  需连同在途门控一起设计后再改，故本轮仅记为已知遗留。
+- CHANGELOG 缺 rc.2～rc.7 条目（历史欠账，本轮未补）。
+
 ## 1.2.0-rc.1（2026-11-29，个人试用候选）
 
 > 版本：Android `versionCode=5 / versionName=1.2.0`，Windows `1.2.0`。

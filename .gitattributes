@@ -1,0 +1,15 @@
+# 仓库内一律以 LF 存储；工作树换行交给 core.autocrlf / core.eol。
+# 作用：另一台机器若 core.autocrlf=false，编辑器写入的 CRLF 也会在 git add 时归一化，
+# 不会产生整文件假 diff。
+* text=auto
+
+# 二进制产物：禁止任何换行转换
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.jar   binary
+*.zip   binary
+*.exe   binary
+*.apk   binary
+*.aab   binary
+*.idsig binary
