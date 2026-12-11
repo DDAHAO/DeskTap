@@ -35,10 +35,20 @@
   `ShouldKeep` 方法与调用点保留为决策留痕。
 - 修正 4 处顶格缩进（`NativeMethods.cs`、`MonitorService.cs`）。
 
+### 仓库入库规则（2026-12-11 修订）
+
+- 明确 `releases/` **永不入库**：此前 `docs/CORE_INVARIANTS.md` I-08 写「发布产物提交入库」，
+  与「`releases/` 从未入库」的实际做法长期冲突（提交前审查 P2-7）。现统一为产物与溯源清单仅本地保留，
+  对外发布走 GitHub Releases，溯源靠产物内嵌 `SourceRevisionId` + `BUILD_MANIFEST-*.md` + `SHA256SUMS.txt`。
+- 同步修订 `AGENTS.md` 目录职责、`docs/CORE_INVARIANTS.md` I-08、`docs/DISK_MAINTENANCE.md` 的「入 Git」表述；
+  2026-12-11 之前已入库的历史版本仍可从旧提交取回。
+
 ### 仍未验证 / 已知限制
 
-- 外接屏 DDC/CI 首次生效：`SetMonitorBrightness` / 读回校验 / ±2 容差 / 300ms 重读**均无真机证据**。
-- 亮度滑块修复、零句柄行为、`DestroyPhysicalMonitor(0)` 跳过的 last-error 影响**均需真机人工验证**。
+- 外接屏 DDC/CI 首次生效：`SetMonitorBrightness` 写入与读回确认已于 2026-12-11 实机验证通过；
+  零句柄行为、`DestroyPhysicalMonitor(0)` 跳过的 last-error 影响、多外接屏下的零句柄歧义保护**仍无真机证据**。
+- 亮度滑块回显失同步修复已于 2026-12-11 实机验证通过（在途期间来回拖动不再冻结）。
+- 26 项 GUI / 记事本类用例仅在无 GUI 会话下运行过（必然失败），未在有 GUI 的机器上复跑。
 - 音量滑块同类缺陷（一次松手两次写入、乐观记账、无过期快照门控）**本轮未修复**：
   去掉乐观记账后，写入失败时 `ApplyAudio` 的 `current != _audioLastApplied` 纠正反而会失效，
   需连同在途门控一起设计后再改，故本轮仅记为已知遗留。

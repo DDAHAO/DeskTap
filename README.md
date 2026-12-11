@@ -80,7 +80,7 @@ flowchart LR
 
 1. 到 [Releases](https://github.com/DDAHAO/DeskTap/releases/latest) 下载最新的 Windows 压缩包与 APK（线上最新为 `DeskTap-v1.2.0-rc.7-win-x64.zip` / `DeskTap-v1.2.0-rc.7.apk`）。下载后可对照同目录的 `SHA256SUMS.txt` 校验完整性。
 
-   > 本地已构建更新的 **v1.2.0-rc.8** Windows 候选包（`releases/v1.2.0-rc.8/`，由提交 `b35b5a1` 在干净工作树构建、溯源清单标注 **CLEAN**，含亮度滑块回显失同步修复，以及 `dxva2.dll` DDC/CI 入口名大小写修正——外接屏 DDC/CI 通道此前从未真正生效、本次为首次生效），尚未发布到 Releases；Android 端本轮未重新构建，仍使用 rc.7 APK。
+   > 本地已构建更新的 **v1.2.0-rc.8** Windows 候选包（`releases/v1.2.0-rc.8/`，产物不入库、仅本地保留，由提交 `b35b5a1` 在干净工作树构建、溯源清单标注 **CLEAN**，含亮度滑块回显失同步修复，以及 `dxva2.dll` DDC/CI 入口名大小写修正——外接屏 DDC/CI 通道此前从未真正生效、本次为首次生效），尚未发布到 Releases；Android 端本轮未重新构建，仍使用 rc.7 APK。DDC 写入与读回确认、亮度滑块修复已于 2026-12-11 实机验证通过。
 2. 解压并运行 `DeskTap.exe`，托盘出现图标后，右键选择「配对新设备」，窗口会显示二维码。
 3. 手机安装 APK，打开 APP → 设备页 → 扫码添加电脑 → 核对指纹与配对码 → 完成配对。
 4. 回到主页即可一键控制。
@@ -134,8 +134,8 @@ tests/       跨端 E2E 脚本与测试记录
 
 ## 已知限制
 
-- 这是**个人自用项目**，按需维护。线上最新 Release 是 `v1.2.0-rc.7` 候选包（tag 指向提交 `0220508`），不是经过完整实机验收的正式版；本地另有 `v1.2.0-rc.8` Windows 候选包（由提交 `b35b5a1` 在干净工作树构建，溯源清单标注 **CLEAN**，仅测试候选，未发布）。v1.2.0 的功能在自建环境上跑通并通过单元测试与跨端 E2E，但外接屏 DDC/CI 跨机型差异、USB 声卡热插拔、UAC 提权、多台物理电脑等实机场景仍需要更多验证；rc.8 的亮度滑块修复仍需真机人工验证。
-- **外接屏 DDC/CI 通道在 rc.8 之前从未真正生效**：`dxva2.dll` 的 `GetNumberOfPhysicalMonitorsFromHMONITOR` / `GetPhysicalMonitorsFromHMONITOR` 两个入口名此前大小写写错（`...FromHMonitor`），P/Invoke 必然抛 `EntryPointNotFoundException` 并被静默吞掉，外接屏恒为 `method=none`。rc.8 修正后为**首次生效**，`SetMonitorBrightness` / 读回校验 / ±2 容差 / 300ms 重读**均无真机证据**，需实机验收。
+- 这是**个人自用项目**，按需维护。线上最新 Release 是 `v1.2.0-rc.7` 候选包（tag 指向提交 `0220508`），不是经过完整实机验收的正式版；本地另有 `v1.2.0-rc.8` Windows 候选包（由提交 `b35b5a1` 在干净工作树构建，溯源清单标注 **CLEAN**，仅测试候选，未发布）。v1.2.0 的功能在自建环境上跑通并通过单元测试与跨端 E2E，但外接屏 DDC/CI 跨机型差异、USB 声卡热插拔、UAC 提权、多台物理电脑等实机场景仍需要更多验证；rc.8 的 DDC 写入/读回与亮度滑块修复已于 2026-12-11 实机验证通过，零句柄/多外接屏与 26 项 GUI 用例仍未验证。
+- **外接屏 DDC/CI 通道在 rc.8 之前从未真正生效**：`dxva2.dll` 的 `GetNumberOfPhysicalMonitorsFromHMONITOR` / `GetPhysicalMonitorsFromHMONITOR` 两个入口名此前大小写写错（`...FromHMonitor`），P/Invoke 必然抛 `EntryPointNotFoundException` 并被静默吞掉，外接屏恒为 `method=none`。rc.8 修正后为**首次生效**；`SetMonitorBrightness` 写入与读回校验已于 2026-12-11 在真机外接屏上验证通过，零句柄行为与多外接屏场景仍待验证。
 - 只有 Android 客户端，没有 iOS 版，也没有 Web 控制台。
 - 界面为中文，暂未国际化。
 - 隐私模式只能降低屏幕可见内容，**不能替代锁屏或访问控制**。
