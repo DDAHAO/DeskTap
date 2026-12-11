@@ -42,10 +42,10 @@ public static class NativeMethods
         public string Description;
     }
 
-    [DllImport("dxva2.dll", SetLastError = true)]
+    [DllImport("dxva2.dll", SetLastError = true, EntryPoint = "GetNumberOfPhysicalMonitorsFromHMONITOR")]
     public static extern bool GetNumberOfPhysicalMonitorsFromHMonitor(IntPtr hMonitor, ref uint count);
 
-    [DllImport("dxva2.dll", SetLastError = true)]
+    [DllImport("dxva2.dll", SetLastError = true, EntryPoint = "GetPhysicalMonitorsFromHMONITOR")]
     public static extern bool GetPhysicalMonitorsFromHMonitor(
         IntPtr hMonitor, uint count, [Out] PhysicalMonitor[] monitors);
 

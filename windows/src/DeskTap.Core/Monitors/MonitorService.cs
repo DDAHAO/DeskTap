@@ -207,7 +207,9 @@ public sealed class MonitorService : IMonitorService, IMonitorWriteVerification,
                 catch { /* 探测失败 → 视为不支持 DDC 亮度 */ }
                 finally
                 {
-                    NativeMethods.DestroyPhysicalMonitor(handle);
+                    // 零句柄不是 dxva2 分配的资源，销毁会被拒绝且可能污染 last-error
+                    if (PhysicalMonitorPolicy.ShouldDestroy(handle))
+                        NativeMethods.DestroyPhysicalMonitor(handle);
                 }
 
                 list.Add(new Entry
@@ -251,7 +253,8 @@ public sealed class MonitorService : IMonitorService, IMonitorWriteVerification,
             for (var i = 0; i < arr.Length; i++)
             {
                 var handle = arr[i].Handle;
-                if (handle == IntPtr.Zero) continue;
+                // 零句柄仍可能是有效 DDC/CI 通道（本机实测可读亮度），不能丢弃整条物理监视器
+                if (!PhysicalMonitorPolicy.ShouldKeep(handle)) continue;
                 var desc = string.IsNullOrWhiteSpace(arr[i].Description) ? "" : arr[i].Description.Trim();
                 result.Add((handle, desc));
             }
@@ -457,12 +460,18 @@ public sealed class MonitorService : IMonitorService, IMonitorWriteVerification,
                 var (handle, desc) = phys[e.PhysIndex];
                 // 描述一致才认定是同一台物理显示器（防止枚举顺序变化串位）
                 if (!string.Equals(desc, e.Desc, StringComparison.Ordinal)) continue;
+                // 零句柄由驱动自行解析目标面板：同一 HMONITOR 下出现多条零句柄时，
+                // 无法保证写到的是本条目对应的屏 → 拒绝写入，如实报错（I-01/I-05）。
+                if (handle == IntPtr.Zero && phys.Count(p => p.handle == IntPtr.Zero) > 1)
+                {
+                    Log.Warn($"DDC 零句柄歧义（{e.Info.Name}）：同一 HMONITOR 下多条零句柄，已拒绝写入");
+                    return false;
+                }
                 return op(handle);
             }
             finally
             {
-                foreach (var (handle, _) in phys)
-                    NativeMethods.DestroyPhysicalMonitor(handle);
+                PhysicalMonitorPolicy.ReleaseAll(phys.Select(p => p.handle), NativeMethods.DestroyPhysicalMonitor);
             }
         }
         return false;
@@ -692,16 +701,24 @@ public sealed class MonitorService : IMonitorService, IMonitorWriteVerification,
 
             lock (_gate)
             {
-                if (verdict == WriteVerdict.Confirmed)
+                // R4：枚举重建会整体替换 _entries（Clear + AddRange），开头 Find 到的 e 可能
+                // 已不在列表里；缓存必须落到当前列表中的那条记录，否则新 Entry 仍保留枚举探针
+                // 读到的旧值和枚举时刻的时间戳，接下来约 2 秒 /status 会稳定返回旧亮度。
+                // 这里不再调用 Find()：它会触发 Refresh() 在持锁期间重新枚举，代价更高。
+                var live = _entries.FirstOrDefault(x => x.Info.Id == monitorId);
+                if (live is not null)
                 {
-                    e.ReadCacheAt = DateTime.UtcNow;
-                    e.ReadCacheValue = clamped;
-                }
-                else
-                {
-                    // 未确认：作废读缓存，下次 /status 重新向硬件取值，绝不把目标值当实际值上报
-                    e.ReadCacheAt = DateTime.MinValue;
-                    e.ReadCacheValue = 0;
+                    if (verdict == WriteVerdict.Confirmed)
+                    {
+                        live.ReadCacheAt = DateTime.UtcNow;
+                        live.ReadCacheValue = clamped;
+                    }
+                    else
+                    {
+                        // 未确认：作废读缓存，下次 /status 重新向硬件取值，绝不把目标值当实际值上报
+                        live.ReadCacheAt = DateTime.MinValue;
+                        live.ReadCacheValue = 0;
+                    }
                 }
             }
             return verdict != WriteVerdict.Rejected;
