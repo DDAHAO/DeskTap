@@ -41,7 +41,8 @@
   与「`releases/` 从未入库」的实际做法长期冲突（提交前审查 P2-7）。现统一为产物与溯源清单仅本地保留，
   对外发布走 GitHub Releases，溯源靠产物内嵌 `SourceRevisionId` + `BUILD_MANIFEST-*.md` + `SHA256SUMS.txt`。
 - 同步修订 `AGENTS.md` 目录职责、`docs/CORE_INVARIANTS.md` I-08、`docs/DISK_MAINTENANCE.md` 的「入 Git」表述；
-  2026-12-11 之前已入库的历史版本仍可从旧提交取回。
+  本仓库历史中从未入库发布产物（`git log --all -- releases` 为空），已一并修正文档中沿用自开源前旧仓库的
+  「可从历史提交取回发布包」「`.git` 含 9 组发布二进制」等失真表述。
 
 ### 仍未验证 / 已知限制
 

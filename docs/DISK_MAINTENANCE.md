@@ -16,7 +16,7 @@ DeskTap 的源码极小，占用几乎全部来自**可重建的编译缓存**�
 | `releases/out/win`、`out/zip` | 177 MiB + 177 MiB | 构建中转，可随时重建 |
 | `windows/**/bin`、`**/obj` | 约 300 MiB（Release） | 编译产物，可随时重建 |
 | `android/app/build` | 约 163 MiB | Gradle 产物，可随时重建 |
-| `.git` | 483 MiB | 历史对象（含 9 组历史发布二进制；2026-12-11 起新版本不再入库） |
+| `.git` | 约 2.5 MiB | 历史对象（本仓库为开源初始提交，历史中不含任何发布二进制；原文「483 MiB / 含 9 组发布二进制」是开源前旧仓库的数据，已不适用） |
 | 源码 + 协议 + 文档 | **约 2 MiB** | 真正不可再生的部分 |
 | 审计/验收证据 | 约 36 MiB | 不可再生，禁止删除 |
 
@@ -157,17 +157,16 @@ Remove-Item "$env:USERPROFILE\.gradle\caches\transforms-*" -Recurse -Force
 
 ### 6.1 从 Git 取回任意被删的缓存
 
-不需要——缓存由构建重建。真正需要恢复的是**发布包**：
+不需要——缓存由构建重建。发布包**无法**从 Git 取回：本仓库历史中从未入库任何 `releases/` 路径
+（`git log --all -- releases` 为空），且 `releases/` 自 2026-12-11 起已整体 gitignore。
+恢复途径只有两条：本地 `releases/` 目录，或 GitHub Releases 页面。
 
-```bash
-git checkout <commit> -- releases/v1.1.0-rc.2/           # 整目录
-git checkout 462bdad -- releases/v1.0.1/DeskTap.exe      # 单文件
-```
-
-> 2026-12-11 起 `releases/` 已整体 gitignore：上述命令**仅适用于此前已入库的历史版本**；
-> 此后产物的恢复途径是本地 `releases/` 目录或 GitHub Releases 页面。
+> 旧文档曾写 `git checkout 462bdad -- releases/v1.0.1/DeskTap.exe` 等命令，那些提交号来自
+> 开源前的旧仓库，在本仓库中不存在（`git cat-file -t 462bdad` 报 Not a valid object name）。
 
 ### 6.2 ⚠️ 行尾陷阱（重要）
+
+> 本仓库 `releases/` 从未入库，本节仅适用于从旧仓库迁移、或未来把文本类产物纳入版本控制的情形。
 
 仓库配置为 `core.autocrlf=true`，**索引里是 LF，检出时会变 CRLF**。
 对 `releases/` 下的文本文件（`.md`、`.ps1`）执行 `git checkout` 后，文件字节可能与
@@ -184,7 +183,7 @@ git checkout 462bdad -- releases/v1.0.1/DeskTap.exe      # 单文件
 ```bash
 git status                     # 只应出现你主动修改的文件
 git fsck --no-progress         # 只允许 dangling，不允许 error
-cd releases/v1.2.0-rc.4 && sha256sum -c SHA256SUMS.txt   # 应全部 OK
+cd releases/v1.2.0-rc.8 && sha256sum -c SHA256SUMS.txt   # 应全部 OK（当前本地候选包）
 ```
 
 ---
