@@ -37,9 +37,14 @@ public partial class MainWindow : Window
         public required TextBlock ValueText;
         public required Slider Slider;
         public required UIElement SliderHost;
-        public bool Dragging;
-        public bool Syncing;
-        public double LastApplied;
+        public bool Dragging;         // 用户正在拖动手柄
+        public bool Syncing;          // 程序化回写中（不得视为用户改动）
+        public bool CommitPending;    // 硬件写入在途（提交开始 → 确认/失败）
+        public bool PendingChange;    // 用户已改动、尚未落地（含 350ms 去抖等待期）
+        public double PendingValue;   // 在途提交的目标值
+        public double LastApplied;    // 最后一次「写入成功且读回确认」的上报值（= 钳制后目标值，非硬件读回）
+        public long StateEpoch;       // 本行亮度状态最近一次确定变化的代次
+        public long PendingSeq;       // 最近一次在途提交的序号（与 StateEpoch 解耦）
     }
 
     /// <summary>概览页的紧凑显示器行（无滑块，点击进入显示器页）。</summary>
@@ -59,6 +64,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _audioDebounce;
     private string _devicesSignature = "";
     private volatile bool _refreshing;
+    private bool _refreshDirty;      // 刷新合并标记：在飞时只置位，结束后补跑一次
+    private long _brightnessEpoch;   // 亮度状态代次：每次提交开始/完成、每次用户改值都递增
+    private long _commitSeq;         // 提交序号：只在真正发出硬件写入时递增
     private bool _loadingSettings;
     private bool _suppressTheme;
     private bool _eventsAttached;
@@ -337,8 +345,19 @@ public partial class MainWindow : Window
 
     private void RefreshLive()
     {
-        if (_refreshing) return;
+        if (_refreshing)
+        {
+            // R3：合并而不是丢弃。提交落地瞬间若还有旧刷新在飞，直接 return 会丢掉
+            // 「本该读到新值」的那次刷新；这里只记 dirty，由当前刷新结束后补跑一次。
+            _refreshDirty = true;
+            return;
+        }
+
         _refreshing = true;
+        _refreshDirty = false;
+        // R1：在请求时刻取代次（保守口径）。快照实际采集只会更晚，
+        // 因此「请求代次早于本行状态代次」时，快照一定可能携带提交前的旧值，必须丢弃。
+        var snapshotEpoch = _brightnessEpoch;
         Task.Run(() =>
         {
             try { return _host.BuildStatus(); }
@@ -350,11 +369,16 @@ public partial class MainWindow : Window
         }).ContinueWith(t =>
         {
             _refreshing = false;
-            if (t.Result is { } status) ApplyStatus(status);
+            if (t.Result is { } status)
+            {
+                try { ApplyStatus(status, snapshotEpoch); }
+                catch (Exception ex) { Log.Warn("应用状态失败: " + ex.Message); }
+            }
+            if (_refreshDirty) RefreshLive();
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private void ApplyStatus(StatusResponse status)
+    private void ApplyStatus(StatusResponse status, long snapshotEpoch)
     {
         // 服务状态
         if (!string.IsNullOrEmpty(_host.StartError))
@@ -382,7 +406,10 @@ public partial class MainWindow : Window
 
         // 待恢复
         var pendingWindows = _host.Desktop.PendingRestoreCount;
-        var pendingBrightness = _host.Brightness.IsRestoreAvailable();
+        // R5：亮度待恢复状态直接取本次状态快照里的值（后台线程已经算好），
+        // 不在 UI 线程同步去问 BrightnessService——它与 DDC 写入共用 _gate，
+        // 写入期间（含首次读回不符时的 300ms 重读）界面会被卡住。
+        var pendingBrightness = status.PendingRestore.Brightness;
         var pendingAudio = status.PendingRestore.Audio;
         var parts = new List<string>();
         if (privacyActive) parts.Add("隐私模式进行中");
@@ -400,7 +427,7 @@ public partial class MainWindow : Window
         ApplyAudio(status.Audio);
 
         // 显示器
-        ApplyMonitors(status.Monitors);
+        ApplyMonitors(status.Monitors, snapshotEpoch);
 
         // 已授权手机
         var devices = _host.Devices.GetAll();
@@ -433,7 +460,7 @@ public partial class MainWindow : Window
 
     // ============ 显示器 ============
 
-    private void ApplyMonitors(IReadOnlyList<MonitorDto> monitors)
+    private void ApplyMonitors(IReadOnlyList<MonitorDto> monitors, long snapshotEpoch)
     {
         // 概览紧凑行
         var seen = new HashSet<string>();
@@ -446,7 +473,10 @@ public partial class MainWindow : Window
                 _overviewRows[m.Id] = row;
                 OverviewMonitorsPanel.Children.Add(row.Root);
             }
-            UpdateOverviewRow(row, m);
+            // 概览百分比与滑块共用同一条可信性判断：详情行还没建好时（首次渲染）按可回写处理
+            var echoAllowed = true;
+            if (_monitorRows.TryGetValue(m.Id, out var full)) echoAllowed = CanEcho(full, snapshotEpoch);
+            UpdateOverviewRow(row, m, echoAllowed);
         }
         foreach (var id in _overviewRows.Keys.Where(id => !seen.Contains(id)).ToList())
         {
@@ -467,7 +497,7 @@ public partial class MainWindow : Window
                 _monitorRows[m.Id] = row;
                 MonitorsPanel.Children.Add(row.Root);
             }
-            UpdateMonitorRow(row, m);
+            UpdateMonitorRow(row, m, snapshotEpoch);
         }
         foreach (var id in _monitorRows.Keys.Where(id => !seenFull.Contains(id)).ToList())
         {
@@ -529,11 +559,12 @@ public partial class MainWindow : Window
         };
     }
 
-    private static void UpdateOverviewRow(OverviewRow row, MonitorDto m)
+    private static void UpdateOverviewRow(OverviewRow row, MonitorDto m, bool echoValue)
     {
         row.NameText.Text = m.Name + (m.Primary ? "（主屏）" : "");
         row.ChannelText.Text = ChannelLabel(m.Brightness);
-        row.ValueText.Text = m.Brightness.Current is { } v ? $"{v}%" : "--";
+        if (echoValue)
+            row.ValueText.Text = m.Brightness.Current is { } v ? $"{v}%" : "--";
     }
 
     private static string ChannelLabel(BrightnessDto b) => b.Supported
@@ -634,16 +665,32 @@ public partial class MainWindow : Window
         slider.ValueChanged += (_, _) =>
         {
             value.Text = $"{(int)slider.Value}%";
-            // 程序化同步（刷新回写）不触发写入；其余来源（鼠标/键盘/无障碍 RangeValue）
-            // 在停止变化 350ms 后提交，保证 UIA/TalkBack 类操作也能真正到达硬件。
-            if (row.Syncing || row.Dragging) return;
-            if (System.Math.Abs(slider.Value - row.LastApplied) > 0.01)
+            // 程序化同步（刷新回写）不触发写入
+            if (row.Syncing) return;
+            // 拖动中：松手后由 DragCompleted 统一提交
+            if (row.Dragging) return;
+
+            var drifting = System.Math.Abs(slider.Value - row.LastApplied) > 0.01;
+            if (!drifting && !row.CommitPending)
             {
-                debounce.Stop();
-                debounce.Start();
+                // 用户退回已确认值且没有在途写入：本行回到「无本地意图」
+                row.PendingChange = false;
+                // 代次已被本次往返抬高，在飞快照会被判过期丢弃 → 必须补一次刷新，
+                // 否则手机端此刻的真实亮度不会反映到这一行。
+                RefreshLive();
+                return;
             }
+
+            // 用户改动（轨道点击/滚轮/键盘/无障碍 RangeValue）先声明本地意图：
+            // 在它落地前，任何在途刷新都不得回写滑块与文本（R1）。
+            row.PendingChange = true;
+            row.StateEpoch = ++_brightnessEpoch;
+            debounce.Stop();
+            debounce.Start();
         };
-        slider.PreviewMouseLeftButtonUp += (_, _) => { debounce.Stop(); Commit(row); };
+        // R6：松手只保留 DragCompleted 一个提交入口。原先 PreviewMouseLeftButtonUp 早于
+        // DragCompleted 触发，一次松手会连写两次 DDC；轨道点击（DeskSlider 设了
+        // IsMoveToPointEnabled）走去抖提交，键盘走 PreviewKeyUp。
         slider.PreviewKeyUp += (_, _) => { debounce.Stop(); Commit(row); };
         slider.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) =>
         {
@@ -659,7 +706,14 @@ public partial class MainWindow : Window
         return row;
     }
 
-    private void UpdateMonitorRow(MonitorRow row, MonitorDto m)
+    /// <summary>
+    /// 快照能否回写到这一行：拖动中、提交在途、本地改动未落地时一律禁止；
+    /// 且快照采集代次必须不早于本行最近一次状态变化（R1 的核心判断）。
+    /// </summary>
+    private static bool CanEcho(MonitorRow row, long snapshotEpoch) =>
+        !row.Dragging && !row.CommitPending && !row.PendingChange && snapshotEpoch >= row.StateEpoch;
+
+    private void UpdateMonitorRow(MonitorRow row, MonitorDto m, long snapshotEpoch)
     {
         row.NameText.Text = m.Name + (m.Primary ? "（主屏）" : "");
         row.BadgeText.Text = ChannelLabel(m.Brightness);
@@ -678,9 +732,20 @@ public partial class MainWindow : Window
 
         row.Slider.Visibility = Visibility.Visible;
         var current = m.Brightness.Current ?? m.Brightness.Min;
+
+        if (!CanEcho(row, snapshotEpoch))
+        {
+            // 过期快照：采集发生在提交落地之前，带着旧值。回写会把刚确认的新值打回旧值，
+            // 这正是「拖到 50% 后滑块仍显示旧值、切页才恢复」的根因。
+            if (!row.Dragging && !row.CommitPending && !row.PendingChange &&
+                System.Math.Abs(current - row.LastApplied) > 0.01)
+                Log.Info($"丢弃过期亮度快照：{m.Name} 快照 {current}%（刷新 seq {snapshotEpoch}）早于本行 seq {row.StateEpoch}");
+            return;
+        }
+
         row.ValueText.Text = m.Brightness.Current is { } v ? $"{v}%" : "--";
         SetHint(row.HintText, m.Brightness.Method == "software" ? "软件调暗 · 覆盖层" : null);
-        if (!row.Dragging && System.Math.Abs(current - row.LastApplied) > 0.01)
+        if (System.Math.Abs(current - row.LastApplied) > 0.01)
         {
             row.LastApplied = current;
             row.Syncing = true;
@@ -692,9 +757,25 @@ public partial class MainWindow : Window
     private void Commit(MonitorRow row)
     {
         var value = (int)row.Slider.Value;
-        row.LastApplied = value;
-        row.ValueText.Text = $"{value}%";
+
+        // 已在途且目标相同 → 不重复写硬件（一次松手两次提交的旧问题由此兜底）
+        if (row.CommitPending && System.Math.Abs(value - row.PendingValue) <= 0.01) return;
+        // 目标就是已读回确认的实际值 → 硬件无需再写
+        if (!row.CommitPending && System.Math.Abs(value - row.LastApplied) <= 0.01)
+        {
+            row.PendingChange = false;
+            return;
+        }
+
+        row.PendingChange = true;
+        row.CommitPending = true;
+        row.PendingValue = value;
+        row.StateEpoch = ++_brightnessEpoch;
+        row.PendingSeq = ++_commitSeq;
+        var seq = row.PendingSeq;
+        Log.Info($"亮度提交开始：{row.MonitorId} → {value}%（seq {seq}）");
         SetHint(row.HintText, "正在写入…");
+
         var monitorId = row.MonitorId;
         Task.Run(() =>
         {
@@ -702,16 +783,52 @@ public partial class MainWindow : Window
             catch (Exception ex) { Log.Warn("设置亮度失败: " + ex.Message); return null; }
         }).ContinueWith(t =>
         {
+            // 提交期间用户可能又改了目标：只有最后一次提交的结论才允许改写本行状态。
+            // 必须用独立的提交序号：StateEpoch 会被「用户改值后又改回在途目标」抬高，
+            // 若继续拿它比对，那次提交永远等不到 isLatest=true，
+            // CommitPending/PendingChange 永不清除 → CanEcho 永久 false、该行冻结。
+            var isLatest = row.PendingSeq == seq;
+            if (isLatest)
+            {
+                row.CommitPending = false;
+                row.StateEpoch = ++_brightnessEpoch;
+                // 滑块仍停在本次目标上才解除本地意图；否则保留，等去抖提交把新目标落地
+                if (System.Math.Abs(row.Slider.Value - value) <= 0.01) row.PendingChange = false;
+            }
+
             if (t.Result is { } result)
             {
                 var (ok, text) = DescribeBrightness($"亮度 {value}%", result);
-                SetHint(row.HintText, ok ? "已写入并读回确认" : "未读回确认，详见提示");
-                ShowFeedback(text, !ok);
+                // 过期提交的全局反馈会覆盖更新的文案，只让最后一次提交弹反馈
+                if (isLatest) ShowFeedback(text, !ok);
+                if (isLatest) SetHint(row.HintText, ok ? "已写入并读回确认" : "未读回确认，详见提示");
+
+                // R2：只有「写入成功且读回确认」的项才带 Current（Current 为钳制后目标值，非硬件读回）；
+                // 失败/未确认一律不写 LastApplied，
+                // 交给随后那次刷新用真实读回值纠正滑块，绝不拿目标值冒充已生效。
+                var confirmed = result.Results.FirstOrDefault(x => x.Id == monitorId)?.Current;
+                if (!isLatest)
+                    Log.Info($"亮度提交结果已过期：{monitorId} 目标 {value}%（seq {seq} < 当前 {row.PendingSeq}），不回写 UI");
+                else if (confirmed is { } actual)
+                {
+                    row.LastApplied = actual;
+                    row.ValueText.Text = $"{actual}%";
+                    // Current 由 BrightnessService.Apply 返回的是「钳制后的目标值」（BrightnessService.cs:492），
+                    // 不是硬件读回值；读回一致性由 TryWriteBrightness 的容差保证
+                    // （MonitorService.ReadbackTolerance = 2，当前位于 MonitorService.cs:750）。
+                    Log.Info($"亮度提交确认：{monitorId} 目标 {value}%，已读回确认（上报值 {actual}%，容差 ±2）（seq {seq}）");
+                }
+                else
+                    Log.Info($"亮度提交未确认：{monitorId} 目标 {value}%，刷新后用读回值纠正 UI（seq {seq}）");
             }
             else
             {
-                SetHint(row.HintText, "写入失败");
-                ShowFeedback("亮度写入失败：无法与电脑端完成写入。", true);
+                if (isLatest)
+                {
+                    SetHint(row.HintText, "写入失败");
+                    ShowFeedback("亮度写入失败：无法与电脑端完成写入。", true);
+                }
+                Log.Info($"亮度提交失败：{monitorId} 目标 {value}%（seq {seq}）");
             }
             RefreshLive();
         }, TaskScheduler.FromCurrentSynchronizationContext());

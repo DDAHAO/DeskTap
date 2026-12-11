@@ -447,14 +447,16 @@ public sealed class BrightnessService
         }
     }
 
-    /// <summary>当前是否存在可用的原始亮度记录（可执行恢复）。存储异常时按无可用记录处理。</summary>
+    /// <summary>
+    /// 当前是否存在可用的原始亮度记录（可执行恢复）。存储异常时按无可用记录处理。
+    /// R5：只依赖快照存储自身的短锁，不参与写入 <c>_gate</c>——UI 线程调用时不会因为
+    /// DDC 写入（含首次读回不符时的 300ms 重读）而卡住界面。
+    /// 不做布尔缓存：快照文件由隐私状态机共用写入，缓存会在隐私进出后陈旧。
+    /// </summary>
     public bool IsRestoreAvailable()
     {
-        lock (_gate)
-        {
-            var load = _snapshots.LoadWithStatus();
-            return load.Usable && load.Value is not null && load.Value.Values.Count > 0;
-        }
+        var load = _snapshots.LoadWithStatus();
+        return load.Usable && load.Value is not null && load.Value.Values.Count > 0;
     }
 
     /// <summary>快照存储异常说明（AUD-01 同源）；null = 正常。</summary>
