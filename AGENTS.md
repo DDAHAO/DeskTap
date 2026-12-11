@@ -71,7 +71,7 @@ protocol/   通信协议定义（PROTOCOL.md 为唯一权威来源）
 tests/      跨端集成测试脚本与测试记录
 docs/       中文用户文档（安装教程/FAQ/兼容性）
 scripts/    构建与安装脚本
-releases/   最终构建产物
+releases/   最终构建产物（本地保留，永不入库；对外发布走 GitHub Releases）
 ```
 
 - 协议变更必须先改 `protocol/PROTOCOL.md`，再同步两端实现，并在 PROGRESS.md 记录。

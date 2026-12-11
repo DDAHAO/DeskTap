@@ -129,7 +129,11 @@ HTTP 请求成功不代表业务操作成功。Windows API 返回、业务服务
 
 - 版本号统一递增（Android versionName/versionCode、Windows Version、协议兼容版本、README/CHANGELOG）。
 - 构建前工作区必须干净（仅发布产物新增）；构建元数据嵌入 Commit ID；记录 SHA-256 清单。
-- 发布产物提交入库并打 tag；未完成独立复核前仅产出 rc 候选包。
+- 发布产物**不入库**（`releases/` 已 gitignore）：溯源依靠产物内嵌 Commit ID、`BUILD_MANIFEST-*.md` 与 `SHA256SUMS.txt`，对外发布走 GitHub Releases；正式版本仍须打 tag；未完成独立复核前仅产出 rc 候选包。
+
+> **规则变更（2026-12-11）**：本条原文为「发布产物提交入库并打 tag」，与「`releases/` 历史上从未入库」的实际做法长期冲突
+> （见提交前审查 P2-7）。现统一为**产物不入库**：仓库只承载源码、协议、文档与脚本，发布二进制不进 Git 历史；
+> 2026-12-11 之前已入库的历史版本仍可从旧提交取回。
 
 **测试映射**：BUILD_PROVENANCE.md 构建清单 + aapt2/dotnet 版本核验记录。
 

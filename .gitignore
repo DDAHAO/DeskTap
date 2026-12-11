@@ -35,9 +35,10 @@ windows/.local/
 *.pfx
 secrets.json
 
-# ===== 构建产物输出 =====
-# releases/out 为构建/打包中转目录，整体忽略。
-releases/out/*
+# ===== 发布产物与构建中转（永不入库）=====
+# releases/ 下的 EXE / APK / ZIP 与 BUILD_MANIFEST-*.md / SHA256SUMS.txt 均为本机产物：
+# 对外发布走 GitHub Releases；溯源靠产物内嵌 SourceRevisionId + 清单 + 校验和，不依赖入库。
+releases/
 
 # ===== 工具产物 =====
 .mimosa/
