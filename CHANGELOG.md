@@ -6,8 +6,9 @@
 > 协议仍为 **v1**（本轮无协议变更）。
 > 测试：Windows **247/273**（26 项失败全部为本机无 GUI 会话导致记事本窗口未出现，与改动无关；
 > 总数 273 = 审查基线 275 减去本轮删除的 2 个恒真测试）。
-> 产物与溯源清单：`releases/v1.2.0-rc.8/`。**未创建正式 tag，不宣称公开发布 GO。**
-> 构建溯源：rc.8 由提交 `b35b5a1` 在干净工作树构建，`BUILD_MANIFEST-windows.md` 标注 **CLEAN**（产物可由该提交重现）。
+> 产物与溯源清单：`releases/v1.2.0-rc.8/`。**已发布：tag `v1.2.0-rc.8` + GitHub Releases 预发布候选（2026-12-14）。**
+> 发布资产：`DeskTap-v1.2.0-rc.8-win-x64.zip` / `install-windows.ps1` / `SHA256SUMS.txt` / `BUILD_MANIFEST-windows.md`；不含 APK（Android 端本轮未重建，仍用 rc.7 APK）。
+> 构建溯源：rc.8 由提交 `b35b5a1` 在干净工作树构建，`BUILD_MANIFEST-windows.md` 标注 **CLEAN**（产物可由该提交重现）；tag 打在发布说明提交上，产物内嵌 `SourceRevisionId` 仍为 `b35b5a1`。
 
 ### 显示器 / DDC-CI
 
